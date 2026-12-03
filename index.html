@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>分类标准管理</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/antd@5.22.2/dist/reset.css" />
+  <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dayjs@1.11.13/dayjs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/antd@5.22.2/dist/antd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@ant-design/icons@5.5.1/dist/index.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.2/babel.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      background: #f0f2f5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    }
+    #root {
+      min-height: 100vh;
+    }
+    .page-wrap {
+      padding: 16px 24px 24px;
+    }
+    .filter-card,
+    .table-card {
+      background: #fff;
+      border-radius: 2px;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-row .ant-form-item {
+      margin-bottom: 0;
+      margin-right: 8px;
+    }
+    /* 树形子行与主行同风格，不额外缩进造成错位 */
+    .table-card .ant-table-row-level-1 > td {
+      background: #fff;
+    }
+    .link-tip-cell {
+      display: inline-flex;
+      align-items: flex-start;
+      max-width: 100%;
+      line-height: 1.4;
+    }
+    .link-tip-text {
+      display: inline-block;
+    }
+    .link-tip {
+      flex: none;
+      margin-left: 6px;
+      margin-top: -6px;
+      font-size: 10px;
+      line-height: 1;
+      padding: 1px 4px;
+      border-radius: 2px;
+      white-space: nowrap;
+      transform: scale(0.92);
+      transform-origin: top left;
+    }
+    .link-tip.is-linked {
+      color: #1677ff;
+      background: #e6f4ff;
+      border: 1px solid #91caff;
+    }
+    .link-tip.is-custom {
+      color: #cf1322;
+      background: #fff1f0;
+      border: 1px solid #ffa39e;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+    const {
+      Breadcrumb,
+      Form,
+      Select,
+      Button,
+      Table,
+      Space,
+      Modal,
+      Input,
+      message,
+      Popconfirm,
+      Typography,
+    } = antd;
+    const { PlusOutlined, LinkOutlined, SearchOutlined } = icons;
+
+    // 关联审核标签：一级标签 → 二级标签
+    const ASSOCIATE_TAG_TREE = {
+      色情骚扰广告: ["性行为/不雅互动", "招嫖/色情服务", "性骚扰话术"],
+      违法违规: ["非法加工/合成/DIY/交易", "违禁品/非法交易", "危险化学品"],
+      违禁品相关: ["毒品/违禁迷药相关", "枪械刀具", "爆炸物相关"],
+      灰色产业: ["假证公文", "灰色服务", "刷量引流"],
+      诈骗引流: ["杀猪盘话术", "刷单返利", "虚假投资理财"],
+      人身攻击: ["辱骂歧视", "威胁恐吓", "人肉曝光"],
+      隐私泄露: ["身份证泄露", "定位行踪", "通讯录倒卖"],
+    };
+
+    const INITIAL_DATA = [
+      {
+        id: 1,
+        level1: "色情骚扰广告",
+        level2: "性行为/不雅互动",
+        standard:
+          "含打飞机、打灰机、飞机/灰机在色情语境下的自慰或性暗示说法，以及全国飞等约见类话术。不含直播刷飞机礼物、飞机失事、开飞机捂耳等无关比喻。",
+        auditTags: ["高危拦截", "色情类"],
+      },
+      {
+        id: 2,
+        level1: "色情骚扰广告",
+        level2: "招嫖/色情服务",
+        standard: "明示或暗示招嫖、出台、约炮有偿等色情服务推广话术。",
+        auditTags: ["高危拦截", "色情类"],
+      },
+      {
+        id: 3,
+        level1: "色情骚扰广告",
+        level2: "性骚扰话术",
+        standard: "以骚扰、挑逗、性暗示为目的的私信/评论话术，含谐音与表情变形。",
+        auditTags: [],
+      },
+      {
+        id: 4,
+        level1: "违法违规",
+        level2: "非法加工/合成/DIY/交易",
+        standard:
+          "对违禁物的非法加工、改制、合成、配制、自制、DIY、制作方法传播，以及免定金/当面交易/现货/转让等定制交易话术。",
+        auditTags: ["高危拦截", "加工合成", "交易话术"],
+      },
+      {
+        id: 5,
+        level1: "违法违规",
+        level2: "违禁品/非法交易",
+        standard: "仅提违禁品名、无制作/改装/改进及定制交易话术时，归入违禁品/非法交易。",
+        auditTags: [],
+      },
+      {
+        id: 6,
+        level1: "违法违规",
+        level2: "危险化学品",
+        standard: "仅提化学品名/前体、转让化学品品名且无爆炸成品制作语义，归入危险化学品。",
+        auditTags: [],
+      },
+      {
+        id: 7,
+        level1: "违禁品相关",
+        level2: "毒品/违禁迷药相关",
+        standard:
+          "提及毒品、迷药品名、使用美化或纯交易话术（现货/鋘售/转让），无合成制作语义时优先归本类。",
+        auditTags: ["人工复审", "毒品相关"],
+      },
+      {
+        id: 8,
+        level1: "违禁品相关",
+        level2: "枪械刀具",
+        standard: "涉及仿真枪、气枪、管制刀具等品名展示或交易意向，且未出现改装/合成制作语义。",
+        auditTags: [],
+      },
+      {
+        id: 9,
+        level1: "违禁品相关",
+        level2: "爆炸物相关",
+        standard: "涉及爆炸物成品、雷管等品名或交易意向，无明确制作方法传播时归本类。",
+        auditTags: ["枪爆相关", "高危拦截"],
+      },
+      {
+        id: 10,
+        level1: "灰色产业",
+        level2: "假证公文",
+        standard: "当面/见面交易公文、文凭、牌照、假证等，不归非法加工类，按假证公文处理。",
+        auditTags: [],
+      },
+      {
+        id: 11,
+        level1: "灰色产业",
+        level2: "灰色服务",
+        standard: "报仇/寻仇等灰色代办服务招揽，免定金类话术不归非法加工类。",
+        auditTags: [],
+      },
+      {
+        id: 12,
+        level1: "灰色产业",
+        level2: "刷量引流",
+        standard: "刷粉、刷量、虚假引流推广话术及相关交易招揽。",
+        auditTags: [],
+      },
+    ];
+
+    function App() {
+      const [form] = Form.useForm();
+      const [editForm] = Form.useForm();
+      const [tagForm] = Form.useForm();
+      const [dataSource, setDataSource] = useState(INITIAL_DATA);
+      const [filterLevel2, setFilterLevel2] = useState(undefined);
+      const [modalOpen, setModalOpen] = useState(false);
+      const [editingRecord, setEditingRecord] = useState(null);
+      const [editLockedCategory, setEditLockedCategory] = useState(false);
+      const [tagModalOpen, setTagModalOpen] = useState(false);
+      const [expandedRowKeys, setExpandedRowKeys] = useState([]);
+
+      // 按一级分类聚合为树：父行=首个二级分类，children=其余二级分类（原生表格行）
+      // 组内任一二级已关联 => 一级关联；一级未关联 => 组内二级均不展示关联
+      const treeData = useMemo(() => {
+        const map = new Map();
+        dataSource.forEach((item) => {
+          if (!map.has(item.level1)) map.set(item.level1, []);
+          map.get(item.level1).push(item);
+        });
+
+        return Array.from(map.entries()).map(([level1, list]) => {
+          // 灰色产业一级为自定义 => 整组均不关联
+          const groupLinked =
+            level1 !== "灰色产业" &&
+            list.some(
+              (item) => Array.isArray(item.auditTags) && item.auditTags.length > 0
+            );
+          const normalize = (item) => ({
+            ...item,
+            level1,
+            groupLinked,
+            // 一级未关联时，二级也不视为关联
+            auditTags: groupLinked ? item.auditTags || [] : [],
+          });
+          const [primary, ...rest] = list.map(normalize);
+          const row = { ...primary };
+          if (rest.length) {
+            row.children = rest;
+          }
+          return row;
+        });
+      }, [dataSource]);
+
+      const filteredRows = useMemo(() => {
+        const keyword = String(filterLevel2 || "").trim();
+        if (!keyword) return treeData;
+        return treeData
+          .map((row) => {
+            const all = [row, ...(row.children || [])].map(({ children, ...rest }) => rest);
+            const matched = all.filter((item) => String(item.level2).includes(keyword));
+            if (!matched.length) return null;
+            const primary = matched[0];
+            const siblings = all.filter((item) => item.id !== primary.id);
+            const next = { ...primary, groupLinked: row.groupLinked };
+            if (siblings.length) {
+              next.children = siblings.map((item) => ({
+                ...item,
+                level1: primary.level1,
+                groupLinked: row.groupLinked,
+              }));
+            }
+            return next;
+          })
+          .filter(Boolean);
+      }, [treeData, filterLevel2]);
+
+      const handleSearch = () => {
+        const values = form.getFieldsValue();
+        setFilterLevel2(values.level2 || "");
+        message.success("查询完成");
+      };
+
+      const openCreate = () => {
+        setEditingRecord(null);
+        setEditLockedCategory(false);
+        editForm.resetFields();
+        setModalOpen(true);
+      };
+
+      const openEdit = (record) => {
+        setEditingRecord(record);
+        // 二级已关联时，一级/二级分类不可改，仅可改分类标准
+        const level1Linked =
+          record.level1 !== "灰色产业" && !!record.groupLinked;
+        const linked =
+          level1Linked &&
+          Array.isArray(record.auditTags) &&
+          record.auditTags.length > 0;
+        setEditLockedCategory(linked);
+        editForm.setFieldsValue({
+          level1: record.level1,
+          level2: record.level2,
+          standard: record.standard,
+        });
+        setModalOpen(true);
+      };
+
+      const handleDelete = (record) => {
+        setDataSource((prev) => prev.filter((item) => item.id !== record.id));
+        message.success(`已删除 ${record.id}`);
+      };
+
+      const handleSave = async () => {
+        try {
+          const values = await editForm.validateFields();
+          const payload = {
+            level1: values.level1,
+            level2: values.level2,
+            standard: values.standard,
+          };
+
+          if (editingRecord) {
+            const oldLevel1 = editingRecord.level1;
+            const level1Changed = payload.level1 !== oldLevel1;
+            setDataSource((prev) =>
+              prev.map((item) => {
+                // 当前行：更新全部字段
+                if (item.id === editingRecord.id) {
+                  return { ...item, ...payload, auditTags: item.auditTags || [] };
+                }
+                // 一级分类改名时，同组其余行一并同步
+                if (level1Changed && item.level1 === oldLevel1) {
+                  return { ...item, level1: payload.level1 };
+                }
+                return item;
+              })
+            );
+            message.success(
+              level1Changed
+                ? `编辑成功，已同步更新原「${oldLevel1}」下全部分类`
+                : "编辑成功"
+            );
+          } else {
+            const level2Name = String(payload.level2 || "").trim();
+            const duplicated = dataSource.some(
+              (item) => String(item.level2 || "").trim() === level2Name
+            );
+            if (duplicated) {
+              message.error(`二级分类「${level2Name}」已存在，新增失败`);
+              return;
+            }
+            const maxNum = dataSource.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
+            setDataSource((prev) => [
+              ...prev,
+              { id: maxNum + 1, ...payload, level2: level2Name, auditTags: [] },
+            ]);
+            message.success("新增成功");
+          }
+          setModalOpen(false);
+        } catch (e) {
+          // validation failed
+        }
+      };
+
+      const openTagModal = () => {
+        tagForm.resetFields();
+        setTagModalOpen(true);
+      };
+
+      const level1TagOptions = useMemo(
+        () => Object.keys(ASSOCIATE_TAG_TREE).map((v) => ({ label: v, value: v })),
+        []
+      );
+
+      const selectedLevel1Tag = Form.useWatch("level1Tag", tagForm);
+
+      const existingLevel2Set = useMemo(
+        () => new Set(dataSource.map((item) => String(item.level2 || "").trim()).filter(Boolean)),
+        [dataSource]
+      );
+
+      const level2TagOptions = useMemo(() => {
+        if (!selectedLevel1Tag) return [];
+        return (ASSOCIATE_TAG_TREE[selectedLevel1Tag] || []).map((v) => {
+          const exists = existingLevel2Set.has(v);
+          return {
+            label: exists ? `${v}（已存在）` : v,
+            value: v,
+            disabled: exists,
+          };
+        });
+      }, [selectedLevel1Tag, existingLevel2Set]);
+
+      const handleBindTags = async () => {
+        try {
+          const values = await tagForm.validateFields();
+          const { level1Tag, level2Tags } = values;
+          setDataSource((prev) => {
+            let maxId = prev.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0);
+            const next = prev.map((item) => {
+              if (item.level1 !== level1Tag || !level2Tags.includes(item.level2)) {
+                return item;
+              }
+              return {
+                ...item,
+                auditTags: Array.from(
+                  new Set([...(item.auditTags || []), "关联审核标签"])
+                ),
+              };
+            });
+            const existingKeys = new Set(next.map((item) => `${item.level1}||${item.level2}`));
+            level2Tags.forEach((level2) => {
+              const key = `${level1Tag}||${level2}`;
+              if (existingKeys.has(key)) return;
+              maxId += 1;
+              next.push({
+                id: maxId,
+                level1: level1Tag,
+                level2,
+                standard: "",
+                auditTags: ["关联审核标签"],
+              });
+              existingKeys.add(key);
+            });
+            return next;
+          });
+          setTagModalOpen(false);
+          message.success("标签关联成功，已同步到分类表格");
+        } catch (e) {
+          // validation failed
+        }
+      };
+
+      const renderNamedTip = (text, linked, title) => (
+        <span className="link-tip-cell" title={title || text}>
+          <span className="link-tip-text">{text}</span>
+          <span className={`link-tip ${linked ? "is-linked" : "is-custom"}`}>
+            {linked ? "关联" : "自定义"}
+          </span>
+        </span>
+      );
+
+      const columns = [
+        {
+          title: "分类ID",
+          dataIndex: "id",
+          key: "id",
+          width: 140,
+        },
+        {
+          title: "一级分类",
+          dataIndex: "level1",
+          key: "level1",
+          width: 160,
+          render: (text, record) => {
+            // 灰色产业一级固定为自定义；一级自定义时其下二级也必为自定义
+            const linked = text !== "灰色产业" && !!record.groupLinked;
+            return renderNamedTip(
+              text,
+              linked,
+              linked ? "该一级分类下已有关联审核标签" : "自定义分类"
+            );
+          },
+        },
+        {
+          title: "二级分类",
+          dataIndex: "level2",
+          key: "level2",
+          width: 240,
+          render: (text, record) => {
+            const level1Linked =
+              record.level1 !== "灰色产业" && !!record.groupLinked;
+            const linked =
+              level1Linked &&
+              Array.isArray(record.auditTags) &&
+              record.auditTags.length > 0;
+            return renderNamedTip(
+              text,
+              linked,
+              linked ? `已关联：${record.auditTags.join("、")}` : "自定义分类"
+            );
+          },
+        },
+        {
+          title: "分类标准",
+          dataIndex: "standard",
+          key: "standard",
+          ellipsis: true,
+          render: (text) => (
+            <Typography.Paragraph
+              style={{ marginBottom: 0 }}
+              ellipsis={{ rows: 2, tooltip: text }}
+            >
+              {text}
+            </Typography.Paragraph>
+          ),
+        },
+        {
+          title: "操作",
+          key: "action",
+          width: 140,
+          render: (_, record) => (
+            <Space>
+              <a onClick={() => openEdit(record)}>编辑</a>
+              <Popconfirm
+                title="确认删除该分类？"
+                description={`将删除 ${record.id} / ${record.level2}`}
+                onConfirm={() => handleDelete(record)}
+                okText="删除"
+                cancelText="取消"
+              >
+                <a style={{ color: "#ff4d4f" }}>删除</a>
+              </Popconfirm>
+            </Space>
+          ),
+        },
+      ];
+
+      return (
+        <div className="page-wrap">
+          <Breadcrumb
+            style={{ marginBottom: 16 }}
+            items={[
+              { title: "敏感词管理" },
+              { title: "分类管理" },
+            ]}
+          />
+
+          <div className="filter-card">
+            <div className="filter-row">
+              <Form form={form} layout="inline">
+                <Form.Item label="二级分类" name="level2">
+                  <Input allowClear placeholder="请输入二级分类" style={{ width: 260 }} />
+                </Form.Item>
+              </Form>
+              <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
+                查询
+              </Button>
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                新增分类
+              </Button>
+              <Button type="primary" icon={<LinkOutlined />} onClick={openTagModal}>
+                关联审核标签
+              </Button>
+            </div>
+          </div>
+
+          <div className="table-card">
+            <Table
+              rowKey="id"
+              bordered
+              columns={columns}
+              dataSource={filteredRows}
+              expandable={{
+                expandedRowKeys,
+                onExpandedRowsChange: setExpandedRowKeys,
+                indentSize: 0,
+              }}
+              pagination={false}
+            />
+          </div>
+
+          <Modal
+            title={editingRecord ? "编辑分类" : "新增分类"}
+            open={modalOpen}
+            onOk={handleSave}
+            onCancel={() => setModalOpen(false)}
+            okText="保存"
+            cancelText="取消"
+            width={640}
+            destroyOnClose
+          >
+            <Form form={editForm} layout="vertical" style={{ marginTop: 8 }}>
+              <Form.Item
+                label="一级分类"
+                name="level1"
+                rules={[{ required: true, message: "请输入一级分类" }]}
+              >
+                <Input placeholder="请输入一级分类" disabled={editLockedCategory} />
+              </Form.Item>
+              <Form.Item
+                label="二级分类"
+                name="level2"
+                rules={[{ required: true, message: "请输入二级分类" }]}
+              >
+                <Input placeholder="请输入二级分类" disabled={editLockedCategory} />
+              </Form.Item>
+              <Form.Item
+                label="分类标准"
+                name="standard"
+                rules={
+                  editingRecord
+                    ? [{ required: true, message: "请输入分类标准" }]
+                    : []
+                }
+              >
+                <Input.TextArea rows={4} placeholder="请描述判定标准、边界与例外" />
+              </Form.Item>
+            </Form>
+          </Modal>
+
+          <Modal
+            title="关联审核标签"
+            open={tagModalOpen}
+            onOk={handleBindTags}
+            onCancel={() => setTagModalOpen(false)}
+            okText="确定关联"
+            cancelText="取消"
+            destroyOnClose
+          >
+            <Form form={tagForm} layout="vertical" style={{ marginTop: 8 }}>
+              <Form.Item
+                label="一级标签"
+                name="level1Tag"
+                rules={[{ required: true, message: "请选择一级标签" }]}
+              >
+                <Select
+                  allowClear
+                  placeholder="请选择一级标签"
+                  options={level1TagOptions}
+                  onChange={() => tagForm.setFieldValue("level2Tags", undefined)}
+                />
+              </Form.Item>
+              <Form.Item
+                label="二级标签"
+                name="level2Tags"
+                rules={[{ required: true, message: "请选择二级标签" }]}
+              >
+                <Select
+                  mode="multiple"
+                  allowClear
+                  placeholder={selectedLevel1Tag ? "请选择二级标签" : "请先选择一级标签"}
+                  disabled={!selectedLevel1Tag}
+                  options={level2TagOptions}
+                />
+              </Form.Item>
+            </Form>
+          </Modal>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
