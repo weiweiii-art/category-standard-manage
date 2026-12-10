@@ -581,26 +581,54 @@
               );
               return;
             }
-            const oldLevel1 = editingRecord.level1;
+            const oldLevel1 = String(editingRecord.level1 || "").trim();
+            const oldLevel2 = String(editingRecord.level2 || "").trim();
+            const oldLevel3 = String(editingRecord.level3 || "").trim();
             const level1Changed = payload.level1 !== oldLevel1;
+            const level2Changed = payload.level2 !== oldLevel2;
+            const level3Changed = payload.level3 !== oldLevel3;
             setDataSource((prev) =>
               prev.map((item) => {
-                // 当前行：更新全部字段
+                const itemL1 = String(item.level1 || "").trim();
+                const itemL2 = String(item.level2 || "").trim();
+                const itemL3 = String(item.level3 || "").trim();
+                let next = { ...item };
+
+                // 同步同名一级
+                if (level1Changed && itemL1 === oldLevel1) {
+                  next.level1 = payload.level1;
+                }
+                // 同步同一级下同名二级
+                if (
+                  level2Changed &&
+                  itemL1 === oldLevel1 &&
+                  itemL2 === oldLevel2
+                ) {
+                  next.level2 = payload.level2;
+                }
+                // 同步同一路径下同名三级
+                if (
+                  level3Changed &&
+                  itemL1 === oldLevel1 &&
+                  itemL2 === oldLevel2 &&
+                  itemL3 === oldLevel3
+                ) {
+                  next.level3 = payload.level3;
+                }
+
+                // 当前行：覆盖描述/操作人等
                 if (item.id === editingRecord.id) {
-                  return { ...item, ...payload, auditTags: item.auditTags || [] };
+                  next = {
+                    ...next,
+                    ...payload,
+                    auditTags: item.auditTags || [],
+                  };
                 }
-                // 一级分类改名时，同组其余行一并同步
-                if (level1Changed && item.level1 === oldLevel1) {
-                  return { ...item, level1: payload.level1 };
-                }
-                return item;
+                return next;
               })
             );
-            message.success(
-              level1Changed
-                ? `编辑成功，已同步更新原「${oldLevel1}」下全部分类`
-                : "编辑成功"
-            );
+            const synced = level1Changed || level2Changed || level3Changed;
+            message.success(synced ? "编辑成功，已同步更新对应分类" : "编辑成功");
           } else {
             const duplicated = dataSource.some(samePath);
             if (duplicated) {
@@ -766,49 +794,77 @@
             destroyOnClose
           >
             <Form form={editForm} layout="vertical" style={{ marginTop: 8 }}>
-              <Form.Item
-                label="一级分类"
-                name="level1"
-                rules={[{ required: true, message: "请选择或输入一级分类" }]}
-              >
-                <SearchableCategorySelect
-                  placeholder="搜索选择一级分类，无匹配可新增"
-                  options={level1Options}
-                  onValueChange={() =>
-                    editForm.setFieldsValue({
-                      level2: undefined,
-                      level3: undefined,
-                    })
-                  }
-                />
-              </Form.Item>
-              <Form.Item
-                label="二级分类"
-                name="level2"
-                rules={[{ required: true, message: "请选择或输入二级分类" }]}
-              >
-                <SearchableCategorySelect
-                  allowCreate
-                  placeholder={
-                    canFillLevel2
-                      ? "搜索选择二级分类，无匹配可新增"
-                      : "请先选择一级分类"
-                  }
-                  disabled={!canFillLevel2}
-                  options={level2Options}
-                  onValueChange={() => editForm.setFieldValue("level3", undefined)}
-                />
-              </Form.Item>
-              <Form.Item
-                label="三级分类"
-                name="level3"
-                rules={[{ required: true, message: "请输入三级分类" }]}
-              >
-                <Input
-                  placeholder={canFillLevel3 ? "请输入三级分类" : "请先选择一、二级分类"}
-                  disabled={!canFillLevel3}
-                />
-              </Form.Item>
+              {editingRecord ? (
+                <>
+                  <Form.Item
+                    label="一级分类"
+                    name="level1"
+                    rules={[{ required: true, message: "请输入一级分类" }]}
+                  >
+                    <Input placeholder="请输入一级分类" />
+                  </Form.Item>
+                  <Form.Item
+                    label="二级分类"
+                    name="level2"
+                    rules={[{ required: true, message: "请输入二级分类" }]}
+                  >
+                    <Input placeholder="请输入二级分类" />
+                  </Form.Item>
+                  <Form.Item
+                    label="三级分类"
+                    name="level3"
+                    rules={[{ required: true, message: "请输入三级分类" }]}
+                  >
+                    <Input placeholder="请输入三级分类" />
+                  </Form.Item>
+                </>
+              ) : (
+                <>
+                  <Form.Item
+                    label="一级分类"
+                    name="level1"
+                    rules={[{ required: true, message: "请选择或输入一级分类" }]}
+                  >
+                    <SearchableCategorySelect
+                      placeholder="搜索选择一级分类，无匹配可新增"
+                      options={level1Options}
+                      onValueChange={() =>
+                        editForm.setFieldsValue({
+                          level2: undefined,
+                          level3: undefined,
+                        })
+                      }
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    label="二级分类"
+                    name="level2"
+                    rules={[{ required: true, message: "请选择或输入二级分类" }]}
+                  >
+                    <SearchableCategorySelect
+                      allowCreate
+                      placeholder={
+                        canFillLevel2
+                          ? "搜索选择二级分类，无匹配可新增"
+                          : "请先选择一级分类"
+                      }
+                      disabled={!canFillLevel2}
+                      options={level2Options}
+                      onValueChange={() => editForm.setFieldValue("level3", undefined)}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    label="三级分类"
+                    name="level3"
+                    rules={[{ required: true, message: "请输入三级分类" }]}
+                  >
+                    <Input
+                      placeholder={canFillLevel3 ? "请输入三级分类" : "请先选择一、二级分类"}
+                      disabled={!canFillLevel3}
+                    />
+                  </Form.Item>
+                </>
+              )}
               <Form.Item label="分类描述" name="standard">
                 <Input.TextArea rows={4} placeholder="请输入分类描述" />
               </Form.Item>
