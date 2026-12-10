@@ -338,7 +338,7 @@
       const [form] = Form.useForm();
       const [editForm] = Form.useForm();
       const [dataSource, setDataSource] = useState(INITIAL_DATA);
-      const [filterLevel2, setFilterLevel2] = useState(undefined);
+      const [filterLevel3, setFilterLevel3] = useState(undefined);
       const [modalOpen, setModalOpen] = useState(false);
       const [editingRecord, setEditingRecord] = useState(null);
       const [expandedRowKeys, setExpandedRowKeys] = useState([]);
@@ -358,18 +358,24 @@
       };
 
       const filteredRows = useMemo(() => {
-        const keyword = String(filterLevel2 || "").trim();
+        const keyword = String(filterLevel3 || "").trim();
         if (!keyword) return treeData;
         return treeData
           .map((l1) => {
-            const matchedL2 = (l1.children || []).filter((l2) =>
-              String(l2.level2 || "").includes(keyword)
-            );
+            const matchedL2 = (l1.children || [])
+              .map((l2) => {
+                const matchedLeaves = (l2.children || []).filter((leaf) =>
+                  String(leaf.level3 || "").includes(keyword)
+                );
+                if (!matchedLeaves.length) return null;
+                return { ...l2, children: matchedLeaves };
+              })
+              .filter(Boolean);
             if (!matchedL2.length) return null;
             return { ...l1, children: matchedL2 };
           })
           .filter(Boolean);
-      }, [treeData, filterLevel2]);
+      }, [treeData, filterLevel3]);
 
       // 默认（及筛选后）全部展开
       React.useEffect(() => {
@@ -497,7 +503,7 @@
 
       const handleSearch = () => {
         const values = form.getFieldsValue();
-        setFilterLevel2(values.level2 || "");
+        setFilterLevel3(values.level3 || "");
         message.success("查询完成");
       };
 
@@ -513,14 +519,6 @@
       const canFillLevel2 = !!String(watchedLevel1 || "").trim();
       const canFillLevel3 =
         !!String(watchedLevel1 || "").trim() && !!String(watchedLevel2 || "").trim();
-
-      // 筛选用：全部二级
-      const level2OptionsAll = useMemo(() => {
-        const set = new Set(
-          dataSource.map((item) => String(item.level2 || "").trim()).filter(Boolean)
-        );
-        return Array.from(set).map((v) => ({ label: v, value: v }));
-      }, [dataSource]);
 
       // 表单用：仅当前一级下的二级
       const level2Options = useMemo(() => {
@@ -734,13 +732,8 @@
           <div className="filter-card">
             <div className="filter-row">
               <Form form={form} layout="inline">
-                <Form.Item label="二级分类" name="level2">
-                  <SearchableCategorySelect
-                    allowCreate={false}
-                    placeholder="搜索选择二级分类"
-                    options={level2OptionsAll}
-                    style={{ width: 260 }}
-                  />
+                <Form.Item label="三级分类" name="level3">
+                  <Input allowClear placeholder="请输入三级分类" style={{ width: 260 }} />
                 </Form.Item>
               </Form>
               <Button type="primary" icon={<SearchOutlined />} onClick={handleSearch}>
