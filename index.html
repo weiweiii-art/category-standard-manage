@@ -79,6 +79,155 @@
     .table-card .ant-table-tbody > tr > td {
       vertical-align: middle;
     }
+    .picker-card {
+      background: #fff;
+      border-radius: 2px;
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+    .picker-card-title {
+      margin: 0 0 16px;
+      font-size: 16px;
+      font-weight: 500;
+      color: rgba(0, 0, 0, 0.85);
+    }
+    .cat-picker {
+      width: 600px;
+      box-sizing: border-box;
+      border: 1px solid #f0f0f0;
+      background: #fff;
+    }
+    .cat-picker-l1 {
+      display: flex;
+      align-items: stretch;
+      border-bottom: 1px solid #f0f0f0;
+      height: 44px;
+    }
+    .cat-picker-arrow {
+      flex: none;
+      width: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #bfbfbf;
+      font-size: 12px;
+      cursor: default;
+      user-select: none;
+    }
+    .cat-picker-l1-list {
+      flex: 1;
+      display: flex;
+      align-items: stretch;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .cat-picker-l1-item {
+      position: relative;
+      flex: none;
+      padding: 0 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(0, 0, 0, 0.85);
+      font-size: 14px;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+    .cat-picker-l1-item:hover {
+      color: #1677ff;
+    }
+    .cat-picker-l1-item.active {
+      color: #1677ff;
+      font-weight: 500;
+    }
+    .cat-picker-l1-item.active::after {
+      content: "";
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 0;
+      height: 2px;
+      background: #1677ff;
+    }
+    .cat-picker-l2,
+    .cat-picker-l3 {
+      padding: 12px 16px 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      row-gap: 10px;
+    }
+    .cat-picker-l3 {
+      border-top: 1px dashed #f0f0f0;
+      background: #fafafa;
+      gap: 8px;
+    }
+    .cat-picker-chip {
+      display: inline-flex;
+      align-items: center;
+      color: rgba(0, 0, 0, 0.45);
+      font-size: 13px;
+      line-height: 22px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .cat-picker-chip:hover {
+      color: #1677ff;
+    }
+    .cat-picker-chip.active {
+      color: #1677ff;
+    }
+    .cat-picker-l3-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 28px;
+      padding: 0 12px;
+      border: 1px solid #d9d9d9;
+      border-radius: 4px;
+      background: #fff;
+      color: rgba(0, 0, 0, 0.65);
+      font-size: 13px;
+      line-height: 26px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s;
+    }
+    .cat-picker-l3-btn:hover {
+      color: #1677ff;
+      border-color: #1677ff;
+    }
+    .cat-picker-l3-btn.active {
+      color: #1677ff;
+      border-color: #1677ff;
+      background: #e6f4ff;
+    }
+    .cat-picker-sep {
+      display: inline-block;
+      margin: 0 10px;
+      color: #d9d9d9;
+      font-size: 13px;
+      line-height: 22px;
+      user-select: none;
+    }
+    .cat-picker-empty {
+      color: rgba(0, 0, 0, 0.25);
+      font-size: 13px;
+      padding: 4px 0;
+    }
+    .cat-picker-selected {
+      margin-top: 12px;
+      padding: 12px 0 4px 16px;
+      border-top: 1px solid #f0f0f0;
+      font-size: 13px;
+      color: rgba(0, 0, 0, 0.65);
+      line-height: 22px;
+    }
+    .cat-picker-selected-item {
+      color: rgba(0, 0, 0, 0.65);
+      padding-left: 4px;
+    }
   </style>
 </head>
 <body>
@@ -98,7 +247,31 @@
       Popconfirm,
       Typography,
     } = antd;
-    const { PlusOutlined, MinusOutlined, SearchOutlined } = icons;
+    const { PlusOutlined, MinusOutlined, SearchOutlined, LeftOutlined, RightOutlined } = icons;
+
+    function buildPickerTree(list) {
+      const level1Map = new Map();
+      list.forEach((item) => {
+        const level1 = String(item.level1 || "").trim();
+        const level2 = String(item.level2 || "").trim();
+        const level3 = String(item.level3 || "").trim();
+        if (!level1) return;
+        if (!level1Map.has(level1)) level1Map.set(level1, new Map());
+        const level2Map = level1Map.get(level1);
+        if (!level2) return;
+        if (!level2Map.has(level2)) level2Map.set(level2, []);
+        if (level3 && !level2Map.get(level2).includes(level3)) {
+          level2Map.get(level2).push(level3);
+        }
+      });
+      return Array.from(level1Map.entries()).map(([name, level2Map]) => ({
+        name,
+        children: Array.from(level2Map.entries()).map(([l2Name, l3List]) => ({
+          name: l2Name,
+          children: l3List,
+        })),
+      }));
+    }
 
     function buildCategoryTree(list) {
       const level1Map = new Map();
@@ -260,61 +433,6 @@
         auditTags: [],
       },
       {
-        id: 7,
-        level1: "违禁品相关",
-        level2: "毒品/违禁迷药相关",
-        level3: "毒品交易话术",
-        standard:
-          "提及毒品、迷药品名、使用美化或纯交易话术（现货/鋘售/转让），无合成制作语义时优先归本类。",
-        operator: "张三",
-        auditTags: ["人工复审", "毒品相关"],
-      },
-      {
-        id: 8,
-        level1: "违禁品相关",
-        level2: "枪械刀具",
-        level3: "管制刀具",
-        standard: "涉及仿真枪、气枪、管制刀具等品名展示或交易意向，且未出现改装/合成制作语义。",
-        operator: "王五",
-        auditTags: [],
-      },
-      {
-        id: 9,
-        level1: "违禁品相关",
-        level2: "爆炸物相关",
-        level3: "爆炸成品",
-        standard: "涉及爆炸物成品、雷管等品名或交易意向，无明确制作方法传播时归本类。",
-        operator: "赵六",
-        auditTags: ["枪爆相关", "高危拦截"],
-      },
-      {
-        id: 10,
-        level1: "灰色产业",
-        level2: "假证公文",
-        level3: "假证办理",
-        standard: "当面/见面交易公文、文凭、牌照、假证等，不归非法加工类，按假证公文处理。",
-        operator: "李四",
-        auditTags: [],
-      },
-      {
-        id: 11,
-        level1: "灰色产业",
-        level2: "灰色服务",
-        level3: "寻仇催收",
-        standard: "报仇/寻仇等灰色代办服务招揽，免定金类话术不归非法加工类。",
-        operator: "张三",
-        auditTags: [],
-      },
-      {
-        id: 12,
-        level1: "灰色产业",
-        level2: "刷量引流",
-        level3: "刷粉刷量",
-        standard: "刷粉、刷量、虚假引流推广话术及相关交易招揽。",
-        operator: "王五",
-        auditTags: [],
-      },
-      {
         id: 13,
         level1: "色情骚扰广告",
         level2: "性行为/不雅互动",
@@ -342,6 +460,75 @@
       const [modalOpen, setModalOpen] = useState(false);
       const [editingRecord, setEditingRecord] = useState(null);
       const [expandedRowKeys, setExpandedRowKeys] = useState([]);
+      const [pickerLevel1, setPickerLevel1] = useState(null);
+      const [pickerLevel2, setPickerLevel2] = useState(null);
+      // 三级多选，支持跨一/二级：key = `${level1}||${level2}||${level3}`
+      const [pickerLevel3Keys, setPickerLevel3Keys] = useState([]);
+
+      const makeLevel3Key = (level1, level2, level3) =>
+        `${level1}||${level2}||${level3}`;
+
+      const pickerTree = useMemo(() => buildPickerTree(dataSource), [dataSource]);
+
+      React.useEffect(() => {
+        if (!pickerTree.length) {
+          setPickerLevel1(null);
+          setPickerLevel2(null);
+          return;
+        }
+        const l1Node = pickerTree.find((item) => item.name === pickerLevel1);
+        if (!l1Node) {
+          setPickerLevel1(pickerTree[0].name);
+          setPickerLevel2(null);
+          return;
+        }
+        if (pickerLevel2 && !(l1Node.children || []).some((item) => item.name === pickerLevel2)) {
+          setPickerLevel2(null);
+        }
+      }, [pickerTree, pickerLevel1, pickerLevel2]);
+
+      // 仅清理数据中已不存在的选中项；跨一级/二级已选均保留
+      React.useEffect(() => {
+        const validKeys = new Set();
+        pickerTree.forEach((l1) => {
+          (l1.children || []).forEach((l2) => {
+            (l2.children || []).forEach((l3) => {
+              validKeys.add(makeLevel3Key(l1.name, l2.name, l3));
+            });
+          });
+        });
+        setPickerLevel3Keys((prev) => {
+          const next = prev.filter((key) => validKeys.has(key));
+          return next.length === prev.length ? prev : next;
+        });
+      }, [pickerTree]);
+
+      const togglePickerLevel3 = (level1, level2, level3) => {
+        const key = makeLevel3Key(level1, level2, level3);
+        setPickerLevel3Keys((prev) =>
+          prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+        );
+      };
+
+      const pickerSelectedLabels = useMemo(
+        () =>
+          pickerLevel3Keys.map((key) => {
+            const [level1, level2, level3] = String(key).split("||");
+            return `${level1} - ${level2} - ${level3}`;
+          }),
+        [pickerLevel3Keys]
+      );
+
+      const pickerL1Node = useMemo(
+        () => pickerTree.find((item) => item.name === pickerLevel1) || pickerTree[0] || null,
+        [pickerTree, pickerLevel1]
+      );
+      const pickerL2List = pickerL1Node?.children || [];
+      const pickerL2Node = useMemo(
+        () => pickerL2List.find((item) => item.name === pickerLevel2) || null,
+        [pickerL2List, pickerLevel2]
+      );
+      const pickerL3List = pickerL2Node?.children || [];
 
       // 一级 → 二级 → 三级叶子 三层树
       const treeData = useMemo(() => buildCategoryTree(dataSource), [dataSource]);
@@ -781,6 +968,87 @@
               dataSource={displayRowsWithSpan}
               pagination={false}
             />
+          </div>
+
+          <div className="picker-card">
+            <h3 className="picker-card-title">选择分类</h3>
+            <div className="cat-picker">
+              <div className="cat-picker-l1">
+                <span className="cat-picker-arrow">
+                  <LeftOutlined />
+                </span>
+                <div className="cat-picker-l1-list">
+                  {pickerTree.map((item) => (
+                    <span
+                      key={item.name}
+                      className={`cat-picker-l1-item${pickerLevel1 === item.name ? " active" : ""}`}
+                      onClick={() => {
+                        setPickerLevel1(item.name);
+                        setPickerLevel2(null);
+                      }}
+                    >
+                      {item.name}
+                    </span>
+                  ))}
+                </div>
+                <span className="cat-picker-arrow">
+                  <RightOutlined />
+                </span>
+              </div>
+
+              <div className="cat-picker-l2">
+                {pickerL2List.length ? (
+                  pickerL2List.map((item, index) => (
+                    <React.Fragment key={item.name}>
+                      {index > 0 ? <span className="cat-picker-sep">|</span> : null}
+                      <span
+                        className={`cat-picker-chip${pickerLevel2 === item.name ? " active" : ""}`}
+                        onClick={() => setPickerLevel2(item.name)}
+                      >
+                        {item.name}
+                      </span>
+                    </React.Fragment>
+                  ))
+                ) : (
+                  <span className="cat-picker-empty">暂无二级分类</span>
+                )}
+              </div>
+
+              {pickerLevel2 ? (
+                <div className="cat-picker-l3">
+                  {pickerL3List.length ? (
+                    pickerL3List.map((name) => {
+                      const selected = pickerLevel3Keys.includes(
+                        makeLevel3Key(pickerLevel1, pickerLevel2, name)
+                      );
+                      return (
+                        <span
+                          key={name}
+                          className={`cat-picker-l3-btn${selected ? " active" : ""}`}
+                          onClick={() =>
+                            togglePickerLevel3(pickerLevel1, pickerLevel2, name)
+                          }
+                        >
+                          {name}
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <span className="cat-picker-empty">暂无三级分类</span>
+                  )}
+                </div>
+              ) : null}
+
+              {pickerSelectedLabels.length ? (
+                <div className="cat-picker-selected">
+                  {pickerSelectedLabels.map((label) => (
+                    <div className="cat-picker-selected-item" key={label}>
+                      {label}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           </div>
 
           <Modal
